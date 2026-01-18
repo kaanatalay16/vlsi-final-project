@@ -1,0 +1,41 @@
+*************************************************************
+* Temperature Variation Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Tests: Temperature sweep from -40C to 120C
+*************************************************************
+
+.include "multistage_opamp.spice"
+
+*************************************************************
+* TEMPERATURE SWEEP SIMULATION
+*************************************************************
+.control
+
+* Temperature points: -40C, 27C, 120C
+foreach temp_val -40 27 120
+    set temp = $temp_val
+    
+    * AC Analysis
+    ac dec 100 1 1G
+    
+    * Store results
+    let gain_$temp_val = vdb(out)
+    let phase_$temp_val = vp(out)*180/PI
+    
+    * Measure parameters
+    meas ac dc_gain_$temp_val find vdb(out) at=1
+    meas ac ugf_$temp_val when vdb(out)=0
+    
+    print dc_gain_$temp_val ugf_$temp_val
+end
+
+* Plot comparison
+plot gain_-40 gain_27 gain_120 title 'Gain vs Temperature'
+
+* Save data
+wrdata pvt_temp.txt gain_-40 gain_27 gain_120
+
+.endc
+
+.end

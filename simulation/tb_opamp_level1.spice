@@ -1,0 +1,135 @@
+*************************************************************
+* Multi-Stage OPAMP - Level 1 MOSFET Simulation
+* EE4010 VLSI Circuit Design - Final Project
+* Kaan Atalay - 150720057
+*************************************************************
+
+*************************************************************
+* LEVEL 1 MOSFET MODELS (130nm-like)
+*************************************************************
+.model NMOS1 nmos (level=1 vto=0.5 kp=292u gamma=0.4 lambda=0.1)
+.model PMOS1 pmos (level=1 vto=-0.5 kp=59u gamma=0.4 lambda=0.1)
+
+*************************************************************
+* SUPPLY VOLTAGES
+*************************************************************
+VDD vdd 0 dc 1.8
+VSS vss 0 dc 0
+
+*************************************************************
+* BIAS CURRENT SOURCE
+*************************************************************
+IB vdd nbias dc 10u
+
+*************************************************************
+* INPUT FOR AC ANALYSIS
+*************************************************************
+Vinp inp 0 dc 0.9 ac 0.5
+Vinn inn 0 dc 0.9 ac -0.5
+
+*************************************************************
+* DIFFERENTIAL PAIR (M1, M2) - W=3u, L=0.5u
+*************************************************************
+M1 d1 inp tail vss NMOS1 W=3u L=0.5u
+M2 d2 inn tail vss NMOS1 W=3u L=0.5u
+
+*************************************************************
+* ACTIVE LOAD (M3, M4) - Current Mirror
+*************************************************************
+M3 d1 d1 vdd vdd PMOS1 W=8.5u L=0.5u
+M4 d2 d1 vdd vdd PMOS1 W=8.5u L=0.5u
+
+*************************************************************
+* TAIL CURRENT SOURCE (M10)
+*************************************************************
+M10 tail nbias vss vss NMOS1 W=7u L=1u
+
+*************************************************************
+* BIAS TRANSISTOR (M8)
+*************************************************************
+M8 nbias nbias vss vss NMOS1 W=1.7u L=1u
+
+*************************************************************
+* SECOND STAGE (M11, M12)
+*************************************************************
+M11 d3 d2 vdd vdd PMOS1 W=10.5u L=0.5u
+M12 d3 nbias vss vss NMOS1 W=4.5u L=1u
+
+*************************************************************
+* OUTPUT STAGE (M14, M15)
+*************************************************************
+M14 out d3 vdd vdd PMOS1 W=15u L=0.5u
+M15 out nbias vss vss NMOS1 W=8.5u L=1u
+
+*************************************************************
+* MILLER COMPENSATION CAPACITOR
+*************************************************************
+Cc d3 out 0.5p
+
+*************************************************************
+* LOAD CAPACITOR
+*************************************************************
+CL out 0 2p
+
+*************************************************************
+* SIMULATION
+*************************************************************
+.control
+set temp = 27
+
+echo ""
+echo "=========================================="
+echo "Multi-Stage OPAMP Simulation Results"
+echo "EE4010 Final Project"
+echo "Kaan Atalay - 150720057"
+echo "=========================================="
+
+* DC Operating Point
+echo ""
+echo "--- DC Operating Point ---"
+op
+echo "Output Voltage:"
+print v(out)
+echo "Node Voltages:"
+print v(d1) v(d2) v(d3) v(tail) v(nbias)
+echo "Supply Current:"
+print i(VDD)
+let Itotal = abs(i(VDD))
+let Power = 1.8 * Itotal
+echo "Total Current (uA):" Itotal*1e6
+echo "Power Dissipation (uW):" Power*1e6
+
+* AC Analysis
+echo ""
+echo "--- AC Analysis ---"
+ac dec 100 1 1G
+
+* Measure gain
+meas ac Av_dc max vdb(out)
+meas ac f_3dB when vdb(out)='Av_dc-3' cross=1
+
+* Try to find unity gain frequency
+meas ac GBW when vdb(out)=0 cross=1
+
+* Phase margin (if UGF found)
+meas ac PM find vp(out)*180/PI when vdb(out)=0 cross=1
+
+echo ""
+echo "=== PERFORMANCE SUMMARY ==="
+echo "DC Gain:" Av_dc "dB"
+echo "3dB Bandwidth:" f_3dB "Hz"
+echo "GBW (Unity Gain Frequency):" GBW "Hz"
+echo "Phase Margin:" PM "degrees"
+echo "Power:" Power*1e6 "uW"
+echo "==========================="
+
+* Write results to file
+set filetype = ascii
+wrdata simulation_results.txt vdb(out) vp(out)
+
+echo ""
+echo "Simulation complete. Results saved to simulation_results.txt"
+
+.endc
+
+.end

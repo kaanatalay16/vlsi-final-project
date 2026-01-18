@@ -1,0 +1,59 @@
+*************************************************************
+* Transient Analysis Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Measures: Slew Rate, Settling Time, Step Response
+*************************************************************
+
+.include "multistage_opamp.spice"
+
+* Remove AC sources
+.del Vin+
+.del Vin-
+.del Vcm
+
+*************************************************************
+* UNITY GAIN BUFFER CONFIGURATION
+*************************************************************
+* Feedback connection (unity gain buffer)
+Vfeedback out inn 0
+
+* Step input for slew rate measurement
+Vstep inp gnd PULSE(0.7 1.1 100n 1n 1n 1u 2u)
+
+*************************************************************
+* TRANSIENT ANALYSIS
+*************************************************************
+.control
+* Set operating temperature
+set temp = 27
+
+* Transient simulation: 0 to 5us, 1ns step
+tran 1n 5u
+
+* Plot step response
+plot v(inp) v(out) title 'Step Response - Unity Gain Buffer'
+
+* Measure slew rate (positive)
+meas tran t_10 when v(out)=0.74 rise=1
+meas tran t_90 when v(out)=1.06 rise=1
+let sr_rise = 0.32/(t_90-t_10)
+
+* Measure slew rate (negative)
+meas tran t_90f when v(out)=1.06 fall=1
+meas tran t_10f when v(out)=0.74 fall=1
+let sr_fall = 0.32/(t_10f-t_90f)
+
+print sr_rise sr_fall
+
+* Measure settling time (5%)
+meas tran t_settle_5 when v(out)=1.09 rise=1
+
+print t_settle_5
+
+* Save data
+wrdata transient.txt v(inp) v(out)
+
+.endc
+
+.end

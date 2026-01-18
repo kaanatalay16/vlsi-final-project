@@ -1,0 +1,42 @@
+*************************************************************
+* DC Sweep Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Measures: Input/Output Swing, DC Transfer Characteristic
+*************************************************************
+
+.include "multistage_opamp.spice"
+
+* Remove AC sources for DC analysis
+.del Vin+
+.del Vin-
+
+* DC input source
+Vdc_in inp gnd dc 0.9
+Vfb out inn 0
+
+*************************************************************
+* DC SWEEP ANALYSIS
+*************************************************************
+.control
+* Set operating temperature
+set temp = 27
+
+* DC sweep: Input from 0 to VDD
+dc Vdc_in 0 1.8 0.01
+
+* Plot DC transfer characteristic
+plot v(out) vs v(inp) title 'DC Transfer Characteristic'
+
+* Measure output swing
+meas dc vout_min min v(out)
+meas dc vout_max max v(out)
+let output_swing = vout_max - vout_min
+print vout_min vout_max output_swing
+
+* Save data
+wrdata dc_sweep.txt v(out) v(inp)
+
+.endc
+
+.end

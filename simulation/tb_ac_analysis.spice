@@ -1,0 +1,40 @@
+*************************************************************
+* AC Analysis Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Measures: DC Gain, GBW, Phase Margin, Unity Gain Frequency
+*************************************************************
+
+.include "multistage_opamp.spice"
+
+*************************************************************
+* AC ANALYSIS - Open Loop Configuration
+*************************************************************
+.control
+* Set operating temperature
+set temp = 27
+
+* DC Operating Point
+op
+print all
+
+* AC Analysis: 1Hz to 10GHz, 100 points per decade
+ac dec 100 1 10G
+
+* Plot Magnitude and Phase
+plot vdb(out) title 'Open Loop Gain (dB)'
+plot 180/PI*vp(out) title 'Phase (degrees)'
+
+* Calculate key parameters
+meas ac dc_gain find vdb(out) at=1
+meas ac ugf when vdb(out)=0
+meas ac phase_at_ugf find vp(out)*180/PI when vdb(out)=0
+let phase_margin = 180 + phase_at_ugf
+print dc_gain ugf phase_margin
+
+* Save data
+wrdata ac_analysis.txt vdb(out) vp(out)
+
+.endc
+
+.end

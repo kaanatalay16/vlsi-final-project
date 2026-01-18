@@ -1,0 +1,99 @@
+*************************************************************
+* Slew Rate Test Bench - Multi-Stage OPAMP
+* Based on: two_stage_opamp_slew_rate.asc (LTSpice Example)
+* EE4010 VLSI Circuit Design - Final Project
+*************************************************************
+
+.lib "/usr/share/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+
+*************************************************************
+* SUPPLY VOLTAGES
+*************************************************************
+V3 vdd 0 dc 1.8
+V2 vss 0 dc 0
+
+*************************************************************
+* INPUT SIGNAL - PULSE for Slew Rate Measurement
+* LTSpice: PULSE(-0.6 0.6 100n 1p 1p 5u 10u)
+* Adapted: PULSE(0.3 1.5 100n 1n 1n 5u 10u)
+*************************************************************
+V4 inp 0 PULSE(0.3 1.5 100n 1n 1n 5u 10u)
+
+*************************************************************
+* UNITY GAIN FEEDBACK CONNECTION
+*************************************************************
+E_feedback inn 0 out 0 1
+
+*************************************************************
+* OPAMP SUBCIRCUIT
+*************************************************************
+.subckt multistage_opamp N P OUT VDD VSS
+IB VDD nbias 10u
+XM1 d1 P tail VSS sky130_fd_pr__nfet_01v8 W=3u L=0.5u
+XM2 d2 N tail VSS sky130_fd_pr__nfet_01v8 W=3u L=0.5u
+XM3 d1 d1 VDD VDD sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+XM4 d2 d1 VDD VDD sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+XM5 nbias_p nbias_p VDD VDD sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM6 pbias nbias_p VDD VDD sky130_fd_pr__pfet_01v8 W=8.4u L=0.5u
+XM7 ncas_bias nbias_p VDD VDD sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM8 nbias nbias VSS VSS sky130_fd_pr__nfet_01v8 W=1.7u L=1u
+XM9 nbias_p nbias VSS VSS sky130_fd_pr__nfet_01v8 W=6.8u L=1u
+XM10 tail nbias VSS VSS sky130_fd_pr__nfet_01v8 W=7u L=1u
+XM11 d3 d2 VDD VDD sky130_fd_pr__pfet_01v8 W=10.5u L=0.5u
+XM12 n12 nbias VSS VSS sky130_fd_pr__nfet_01v8 W=4.5u L=1u
+XM13 d3 ncas_bias n12 VSS sky130_fd_pr__nfet_01v8 W=4u L=0.5u
+XM14 OUT d3 VDD VDD sky130_fd_pr__pfet_01v8 W=15u L=0.5u
+XM15 OUT nbias VSS VSS sky130_fd_pr__nfet_01v8 W=8.5u L=1u
+Cc d3 OUT 0.5p
+.ends multistage_opamp
+
+*************************************************************
+* OPAMP INSTANCE
+*************************************************************
+X1 inn inp out vdd vss multistage_opamp
+
+*************************************************************
+* LOAD CAPACITOR
+*************************************************************
+CL out 0 2p
+
+*************************************************************
+* SIMULATION COMMANDS
+* LTSpice: .tran 20u
+*************************************************************
+.control
+set temp = 27
+
+* Transient Analysis
+tran 10n 20u
+
+* Plot Step Response
+plot v(inp) v(out) title 'Step Response - Unity Gain Buffer (LTSpice Style)'
+
+* Measure Slew Rate (Rising Edge)
+* SR = dV/dt, measure 10% to 90% of step
+let v_low = 0.3 + 0.1*(1.5-0.3)    $ 10% = 0.42V
+let v_high = 0.3 + 0.9*(1.5-0.3)   $ 90% = 1.38V
+
+meas tran t_10_rise when v(out)=0.42 rise=1
+meas tran t_90_rise when v(out)=1.38 rise=1
+let sr_rise = (1.38-0.42)/(t_90_rise - t_10_rise)
+
+* Measure Slew Rate (Falling Edge)
+meas tran t_90_fall when v(out)=1.38 fall=1
+meas tran t_10_fall when v(out)=0.42 fall=1
+let sr_fall = (1.38-0.42)/(t_10_fall - t_90_fall)
+
+echo ""
+echo "=== Slew Rate Results ==="
+print "Rising Slew Rate:" sr_rise "V/s"
+print "Falling Slew Rate:" sr_fall "V/s"
+print "Rising SR (V/us):" sr_rise/1e6
+print "Falling SR (V/us):" sr_fall/1e6
+
+* Save data
+wrdata slew_rate.txt v(inp) v(out)
+
+.endc
+
+.end

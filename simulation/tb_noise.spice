@@ -1,0 +1,33 @@
+*************************************************************
+* Noise Analysis Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Measures: Input-Referred Noise, Total Integrated RMS Noise
+*************************************************************
+
+.include "multistage_opamp.spice"
+
+*************************************************************
+* NOISE ANALYSIS
+*************************************************************
+.control
+* Set operating temperature
+set temp = 27
+
+* Noise analysis: 1Hz to 100MHz
+noise v(out) Vin+ dec 100 1 100Meg
+
+* Plot input-referred noise spectral density
+setplot noise1
+plot inoise_spectrum title 'Input-Referred Noise Spectral Density (V/sqrt(Hz))'
+
+* Calculate total integrated noise (1Hz to 100MHz)
+let total_noise = sqrt(integ(inoise_spectrum^2))
+print total_noise
+
+* Save data
+wrdata noise_analysis.txt inoise_spectrum onoise_spectrum
+
+.endc
+
+.end

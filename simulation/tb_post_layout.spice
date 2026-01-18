@@ -1,0 +1,164 @@
+*************************************************************
+* Post-Layout Simulation Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Includes extracted parasitics from Magic layout
+*************************************************************
+
+.lib "/usr/share/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+
+.param VDD_val = 1.8
+.param IB_val = 10u
+.param CL_val = 2p
+.param CC_val = 0.5p
+
+*************************************************************
+* INCLUDE EXTRACTED NETLIST WITH PARASITICS
+*************************************************************
+* .include "multistage_opamp_extracted.spice"
+
+*************************************************************
+* For pre-extraction testing, use schematic netlist
+* with estimated parasitic capacitances
+*************************************************************
+
+* Power Supply
+VDD vdd gnd dc {VDD_val}
+
+* Bias Current
+IB vdd nbias dc {IB_val}
+
+*************************************************************
+* OPAMP CIRCUIT WITH ESTIMATED PARASITICS
+*************************************************************
+
+* Input Differential Pair
+XM1 d1 inp tail gnd sky130_fd_pr__nfet_01v8 W=3u L=0.5u nf=1 m=1
+XM2 d2 inn tail gnd sky130_fd_pr__nfet_01v8 W=3u L=0.5u nf=1 m=1
+
+* Active Load
+XM3 d1 d1 vdd vdd sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u nf=1 m=1
+XM4 d2 d1 vdd vdd sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u nf=1 m=1
+
+* Bias Circuit
+XM5 nbias_p nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u nf=1 m=1
+XM6 pbias nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=8.4u L=0.5u nf=1 m=1
+XM7 ncas_bias nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u nf=1 m=1
+XM8 nbias nbias gnd gnd sky130_fd_pr__nfet_01v8 W=1.7u L=1u nf=1 m=1
+XM9 nbias_p nbias gnd gnd sky130_fd_pr__nfet_01v8 W=6.8u L=1u nf=1 m=1
+
+* Tail Current
+XM10 tail nbias gnd gnd sky130_fd_pr__nfet_01v8 W=7u L=1u nf=1 m=1
+
+* Second Stage
+XM11 d3 d2 vdd vdd sky130_fd_pr__pfet_01v8 W=10.5u L=0.5u nf=1 m=1
+XM12 n12 nbias gnd gnd sky130_fd_pr__nfet_01v8 W=4.5u L=1u nf=1 m=1
+XM13 d3 ncas_bias n12 gnd sky130_fd_pr__nfet_01v8 W=4u L=0.5u nf=1 m=1
+
+* Output Stage
+XM14 out d3 vdd vdd sky130_fd_pr__pfet_01v8 W=15u L=0.5u nf=1 m=1
+XM15 out nbias gnd gnd sky130_fd_pr__nfet_01v8 W=8.5u L=1u nf=1 m=1
+
+* Compensation Capacitor
+Cc d3 out {CC_val}
+
+*************************************************************
+* ESTIMATED PARASITIC CAPACITANCES (from layout)
+*************************************************************
+* Node d1 parasitics (first stage output)
+Cp_d1 d1 gnd 50f
+
+* Node d2 parasitics
+Cp_d2 d2 gnd 50f
+
+* Node d3 parasitics (second stage output)
+Cp_d3 d3 gnd 80f
+
+* Input parasitics
+Cp_inp inp gnd 20f
+Cp_inn inn gnd 20f
+
+* Output parasitics
+Cp_out out gnd 30f
+
+* Interconnect resistance
+Rp_vdd vdd_int vdd 0.5
+Rp_gnd gnd_int gnd 0.3
+
+* Tail node parasitic
+Cp_tail tail gnd 40f
+
+* Bias node parasitics
+Cp_nbias nbias gnd 30f
+
+*************************************************************
+* LOAD
+*************************************************************
+CL out gnd {CL_val}
+
+*************************************************************
+* INPUT SOURCES
+*************************************************************
+Vcm vcm gnd dc 0.9
+Vin+ inp vcm dc 0 ac 0.5
+Vin- inn vcm dc 0 ac -0.5
+
+*************************************************************
+* SIMULATION CONTROL
+*************************************************************
+.control
+set temp = 27
+
+* DC Operating Point
+op
+echo "=== DC Operating Point ==="
+print v(d1) v(d2) v(d3) v(out)
+print i(VDD)
+
+* Calculate power
+let power = v(vdd) * abs(i(VDD))
+print "Power Dissipation:" power
+
+* AC Analysis
+ac dec 100 1 10G
+
+* Plot Bode diagram
+plot vdb(out) title 'Post-Layout: Open Loop Gain (dB)'
+plot 180/PI*vp(out) title 'Post-Layout: Phase (degrees)'
+
+* Measure key parameters
+meas ac dc_gain_post find vdb(out) at=1
+meas ac ugf_post when vdb(out)=0
+meas ac phase_at_ugf_post find vp(out)*180/PI when vdb(out)=0
+let pm_post = 180 + phase_at_ugf_post
+
+echo ""
+echo "=== Post-Layout AC Analysis Results ==="
+print "DC Gain (dB):" dc_gain_post
+print "Unity Gain Frequency (Hz):" ugf_post
+print "Phase Margin (deg):" pm_post
+
+* Transient Analysis - Step Response
+alter Vin+ dc = 0
+alter Vin- dc = 0
+* Unity gain configuration
+Vfb out inn 0
+
+* Step input
+alter Vstep = pulse(0.7 1.1 100n 1n 1n 1u 2u)
+
+tran 1n 5u
+plot v(inp) v(out) title 'Post-Layout Step Response'
+
+* Measure slew rate
+meas tran t10_post when v(out)=0.74 rise=1
+meas tran t90_post when v(out)=1.06 rise=1
+let sr_post = 0.32/(t90_post - t10_post)
+print "Slew Rate (V/us):" sr_post
+
+* Save data
+wrdata post_layout_ac.txt vdb(out) vp(out)
+
+.endc
+
+.end

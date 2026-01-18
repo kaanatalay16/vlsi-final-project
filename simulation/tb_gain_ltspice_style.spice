@@ -1,0 +1,114 @@
+*************************************************************
+* AC Gain Analysis Test Bench - Multi-Stage OPAMP
+* Based on: two_stage_opamp_gain.asc (LTSpice Example)
+* EE4010 VLSI Circuit Design - Final Project
+*************************************************************
+
+.lib "/usr/share/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+
+*************************************************************
+* SUPPLY VOLTAGES (Similar to LTSpice: VDD=0.9, VSS=-0.9)
+* Adapted for SkyWater: VDD=1.8V, VSS=0V
+*************************************************************
+V3 vdd 0 dc 1.8
+V2 vss 0 dc 0
+
+*************************************************************
+* INPUT SIGNAL (AC Analysis)
+* LTSpice: AC 1 on differential input
+*************************************************************
+V4 inp 0 dc 0.9 ac 0.5
+V5 inn 0 dc 0.9 ac -0.5
+
+*************************************************************
+* OPAMP SUBCIRCUIT - Multi-Stage Design
+*************************************************************
+.subckt multistage_opamp N P OUT VDD VSS
+
+* Bias Current Source
+IB VDD nbias 10u
+
+* Input Differential Pair (M1, M2 - NMOS)
+XM1 d1 P tail VSS sky130_fd_pr__nfet_01v8 W=3u L=0.5u
+XM2 d2 N tail VSS sky130_fd_pr__nfet_01v8 W=3u L=0.5u
+
+* Active Load (M3, M4 - PMOS Current Mirror)
+XM3 d1 d1 VDD VDD sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+XM4 d2 d1 VDD VDD sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+
+* Bias Circuit
+XM5 nbias_p nbias_p VDD VDD sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM6 pbias nbias_p VDD VDD sky130_fd_pr__pfet_01v8 W=8.4u L=0.5u
+XM7 ncas_bias nbias_p VDD VDD sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM8 nbias nbias VSS VSS sky130_fd_pr__nfet_01v8 W=1.7u L=1u
+XM9 nbias_p nbias VSS VSS sky130_fd_pr__nfet_01v8 W=6.8u L=1u
+
+* Tail Current Source (M10)
+XM10 tail nbias VSS VSS sky130_fd_pr__nfet_01v8 W=7u L=1u
+
+* Second Stage (M11 - PMOS, M12/M13 - NMOS Cascode)
+XM11 d3 d2 VDD VDD sky130_fd_pr__pfet_01v8 W=10.5u L=0.5u
+XM12 n12 nbias VSS VSS sky130_fd_pr__nfet_01v8 W=4.5u L=1u
+XM13 d3 ncas_bias n12 VSS sky130_fd_pr__nfet_01v8 W=4u L=0.5u
+
+* Output Stage (M14 - PMOS, M15 - NMOS)
+XM14 OUT d3 VDD VDD sky130_fd_pr__pfet_01v8 W=15u L=0.5u
+XM15 OUT nbias VSS VSS sky130_fd_pr__nfet_01v8 W=8.5u L=1u
+
+* Miller Compensation Capacitor (Cc = 0.5pF)
+Cc d3 OUT 0.5p
+
+.ends multistage_opamp
+
+*************************************************************
+* OPAMP INSTANCE
+*************************************************************
+X1 inn inp out vdd vss multistage_opamp
+
+*************************************************************
+* LOAD CAPACITOR (CL = 2pF as per specification)
+* LTSpice example uses 3pF
+*************************************************************
+CL out 0 2p
+
+*************************************************************
+* SIMULATION COMMANDS
+* LTSpice: .ac dec 1000 1 1G
+*************************************************************
+.control
+set temp = 27
+
+* Operating Point
+op
+echo "=== DC Operating Point ==="
+print v(out) i(V3)
+
+* AC Analysis (same as LTSpice)
+ac dec 1000 1 1G
+
+* Plot Bode Diagram
+plot vdb(out) title 'Open Loop Gain (dB) - LTSpice Style'
+plot 180/PI*vp(out) title 'Phase (degrees)'
+
+* Measure Key Parameters
+meas ac dc_gain find vdb(out) at=1
+meas ac gain_at_1k find vdb(out) at=1k
+meas ac gain_at_1M find vdb(out) at=1Meg
+meas ac ugf when vdb(out)=0
+meas ac phase_at_ugf find vp(out)*180/PI when vdb(out)=0
+let pm = 180 + phase_at_ugf
+
+echo ""
+echo "=== AC Analysis Results ==="
+print "DC Gain:" dc_gain "dB"
+print "Gain at 1kHz:" gain_at_1k "dB"
+print "Gain at 1MHz:" gain_at_1M "dB"
+print "Unity Gain Frequency:" ugf "Hz"
+print "Phase Margin:" pm "degrees"
+
+* Save data
+wrdata gain_analysis.txt vdb(out) vp(out)
+
+.endc
+
+.end

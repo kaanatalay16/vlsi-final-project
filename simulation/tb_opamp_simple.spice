@@ -1,0 +1,164 @@
+*************************************************************
+* Multi-Stage OPAMP - Simplified Simulation
+* EE4010 VLSI Circuit Design - Final Project
+* Kaan Atalay - 150720057
+*************************************************************
+* Using simplified BSIM3 models for demonstration
+*************************************************************
+
+*************************************************************
+* SIMPLIFIED MOSFET MODELS (130nm-like parameters)
+*************************************************************
+.model nmos_130nm nmos level=49 version=3.3
++ tnom=27 toxe=4.1n toxp=3.5n toxm=4.1n
++ vth0=0.464 k1=0.419 k2=0.01
++ vsat=1.5e5 ua=1e-9 ub=2.3e-18
++ u0=292 lint=0 wint=0
+
+.model pmos_130nm pmos level=49 version=3.3
++ tnom=27 toxe=4.1n toxp=3.5n toxm=4.1n
++ vth0=-0.39 k1=0.66 k2=0.01
++ vsat=1.2e5 ua=1e-9 ub=2.3e-18
++ u0=59.2 lint=0 wint=0
+
+*************************************************************
+* SUPPLY VOLTAGES
+*************************************************************
+VDD vdd 0 dc 1.8
+VSS vss 0 dc 0
+
+*************************************************************
+* INPUT SIGNALS
+*************************************************************
+Vinp inp 0 dc 0.9 ac 0.5
+Vinn inn 0 dc 0.9 ac -0.5
+
+*************************************************************
+* BIAS CURRENT SOURCE
+*************************************************************
+IB vdd nbias dc 10u
+
+*************************************************************
+* DIFFERENTIAL PAIR (M1, M2)
+*************************************************************
+M1 d1 inp tail vss nmos_130nm W=3u L=0.5u
+M2 d2 inn tail vss nmos_130nm W=3u L=0.5u
+
+*************************************************************
+* ACTIVE LOAD (M3, M4)
+*************************************************************
+M3 d1 d1 vdd vdd pmos_130nm W=8.5u L=0.5u
+M4 d2 d1 vdd vdd pmos_130nm W=8.5u L=0.5u
+
+*************************************************************
+* BIAS CIRCUIT (M5, M6, M8, M9)
+*************************************************************
+M5 nbias_p nbias_p vdd vdd pmos_130nm W=4.2u L=0.5u
+M6 pbias nbias_p vdd vdd pmos_130nm W=8.4u L=0.5u
+M7 ncas_bias nbias_p vdd vdd pmos_130nm W=4.2u L=0.5u
+M8 nbias nbias vss vss nmos_130nm W=1.7u L=1u
+M9 nbias_p nbias vss vss nmos_130nm W=6.8u L=1u
+
+*************************************************************
+* TAIL CURRENT SOURCE (M10)
+*************************************************************
+M10 tail nbias vss vss nmos_130nm W=7u L=1u
+
+*************************************************************
+* SECOND STAGE (M11, M12, M13)
+*************************************************************
+M11 d3 d2 vdd vdd pmos_130nm W=10.5u L=0.5u
+M12 n12 nbias vss vss nmos_130nm W=4.5u L=1u
+M13 d3 ncas_bias n12 vss nmos_130nm W=4u L=0.5u
+
+*************************************************************
+* OUTPUT STAGE (M14, M15)
+*************************************************************
+M14 out d3 vdd vdd pmos_130nm W=15u L=0.5u
+M15 out nbias vss vss nmos_130nm W=8.5u L=1u
+
+*************************************************************
+* MILLER COMPENSATION CAPACITOR
+*************************************************************
+Cc d3 out 0.5p
+
+*************************************************************
+* LOAD CAPACITOR
+*************************************************************
+CL out 0 2p
+
+*************************************************************
+* SIMULATION COMMANDS
+*************************************************************
+.control
+set temp = 27
+
+echo "=========================================="
+echo "Multi-Stage OPAMP Simulation"
+echo "EE4010 Final Project - Kaan Atalay"
+echo "=========================================="
+
+* DC Operating Point
+echo ""
+echo "=== DC Operating Point Analysis ==="
+op
+print v(out) v(d1) v(d2) v(d3) v(tail) v(nbias)
+print i(VDD)
+let power = v(vdd) * abs(i(VDD))
+echo "Power consumption:" power "W"
+
+* AC Analysis
+echo ""
+echo "=== AC Analysis (Gain, GBW, Phase Margin) ==="
+ac dec 100 1 1G
+
+* Calculate gain in dB
+let gain_db = vdb(out)
+let phase = 180/PI * vp(out)
+
+* Measure DC gain
+meas ac dc_gain find vdb(out) at=10
+
+* Measure unity gain frequency
+meas ac ugf when vdb(out)=0 cross=1
+
+* Measure phase at UGF
+meas ac phase_ugf find vp(out)*180/PI when vdb(out)=0 cross=1
+let pm = 180 + phase_ugf
+
+echo ""
+echo "=== AC Analysis Results ==="
+echo "DC Gain:" dc_gain "dB"
+echo "Unity Gain Frequency:" ugf "Hz"
+echo "Phase Margin:" pm "degrees"
+
+* Save Bode plot
+plot vdb(out) title 'Open Loop Gain (dB)'
+plot 180/PI*vp(out) title 'Phase (degrees)'
+
+* Transient Analysis for Slew Rate
+echo ""
+echo "=== Transient Analysis (Slew Rate) ==="
+alter Vinp dc = 0.9 pulse(0.3 1.5 100n 1n 1n 5u 10u)
+alter Vinn dc = 0.9
+
+tran 10n 20u
+
+* Measure slew rate
+meas tran sr_rise deriv v(out) when v(out)=0.9 rise=1
+meas tran sr_fall deriv v(out) when v(out)=0.9 fall=1
+
+echo ""
+echo "Rising Slew Rate:" sr_rise "V/s"
+echo "Falling Slew Rate:" sr_fall "V/s"
+
+plot v(out) title 'Transient Response'
+
+echo ""
+echo "=========================================="
+echo "Simulation Complete!"
+echo "=========================================="
+
+.endc
+
+.end

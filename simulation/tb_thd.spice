@@ -1,0 +1,50 @@
+*************************************************************
+* THD and SFDR Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Measures: Total Harmonic Distortion, Spurious Free Dynamic Range
+*************************************************************
+
+.include "multistage_opamp.spice"
+
+* Remove AC/DC sources
+.del Vin+
+.del Vin-
+.del Vcm
+
+*************************************************************
+* UNITY GAIN BUFFER FOR THD MEASUREMENT
+*************************************************************
+* Feedback connection
+Vfeedback out inn 0
+
+* Sinusoidal input (1MHz, 100mV amplitude)
+Vsin inp gnd dc 0.9 sin(0.9 0.1 1Meg)
+
+*************************************************************
+* TRANSIENT ANALYSIS FOR THD
+*************************************************************
+.control
+* Set operating temperature
+set temp = 27
+
+* Transient: capture multiple cycles
+tran 1n 20u
+
+* Plot input and output
+plot v(inp) v(out) title 'Sinusoidal Response'
+
+* FFT Analysis
+linearize v(out)
+fft v(out)
+plot mag(v(out)) title 'FFT Spectrum'
+
+* Save data for post-processing
+wrdata thd_analysis.txt v(out)
+
+* Note: THD calculation requires external post-processing
+* THD = sqrt(V2^2 + V3^2 + ... + Vn^2) / V1 * 100%
+
+.endc
+
+.end

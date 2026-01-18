@@ -1,0 +1,23 @@
+# Cursor IDE
+.cursor/
+
+# macOS
+.DS_Store
+*.swp
+*.swo
+
+# LaTeX auxiliary files
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.synctex.gz
+
+# Backup files
+*~
+*.bak
+
+# Ngspice raw files
+*.raw

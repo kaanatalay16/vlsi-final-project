@@ -1,0 +1,94 @@
+*************************************************************
+* Noise Analysis Test Bench - Multi-Stage OPAMP
+* Based on: two_stage_opamp_noise.asc (LTSpice Example)
+* EE4010 VLSI Circuit Design - Final Project
+*************************************************************
+
+.lib "/usr/share/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+
+*************************************************************
+* SUPPLY VOLTAGES
+*************************************************************
+V3 vdd 0 dc 1.8
+V2 vss 0 dc 0
+
+*************************************************************
+* INPUT SIGNAL (Unity Gain Configuration)
+*************************************************************
+Vin inp 0 dc 0.9 ac 0
+
+*************************************************************
+* UNITY GAIN FEEDBACK
+*************************************************************
+E_fb inn 0 out 0 1
+
+*************************************************************
+* OPAMP SUBCIRCUIT
+*************************************************************
+.subckt multistage_opamp N P OUT VDD VSS
+IB VDD nbias 10u
+XM1 d1 P tail VSS sky130_fd_pr__nfet_01v8 W=3u L=0.5u
+XM2 d2 N tail VSS sky130_fd_pr__nfet_01v8 W=3u L=0.5u
+XM3 d1 d1 VDD VDD sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+XM4 d2 d1 VDD VDD sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+XM5 nbias_p nbias_p VDD VDD sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM6 pbias nbias_p VDD VDD sky130_fd_pr__pfet_01v8 W=8.4u L=0.5u
+XM7 ncas_bias nbias_p VDD VDD sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM8 nbias nbias VSS VSS sky130_fd_pr__nfet_01v8 W=1.7u L=1u
+XM9 nbias_p nbias VSS VSS sky130_fd_pr__nfet_01v8 W=6.8u L=1u
+XM10 tail nbias VSS VSS sky130_fd_pr__nfet_01v8 W=7u L=1u
+XM11 d3 d2 VDD VDD sky130_fd_pr__pfet_01v8 W=10.5u L=0.5u
+XM12 n12 nbias VSS VSS sky130_fd_pr__nfet_01v8 W=4.5u L=1u
+XM13 d3 ncas_bias n12 VSS sky130_fd_pr__nfet_01v8 W=4u L=0.5u
+XM14 OUT d3 VDD VDD sky130_fd_pr__pfet_01v8 W=15u L=0.5u
+XM15 OUT nbias VSS VSS sky130_fd_pr__nfet_01v8 W=8.5u L=1u
+Cc d3 OUT 0.5p
+.ends multistage_opamp
+
+*************************************************************
+* OPAMP INSTANCE
+*************************************************************
+X1 inn inp out vdd vss multistage_opamp
+
+*************************************************************
+* LOAD CAPACITOR
+*************************************************************
+CL out 0 2p
+
+*************************************************************
+* SIMULATION COMMANDS
+* LTSpice: .noise V(out) V4 dec 1000 1 100k
+*************************************************************
+.control
+set temp = 27
+
+* Noise Analysis
+noise v(out) Vin dec 1000 1 100Meg
+
+* Plot Input-Referred Noise
+setplot noise1
+plot inoise_spectrum title 'Input-Referred Noise (V/sqrt(Hz)) - LTSpice Style'
+plot onoise_spectrum title 'Output Noise (V/sqrt(Hz))'
+
+* Measure noise at key frequencies
+meas ac noise_1Hz find inoise_spectrum at=1
+meas ac noise_1kHz find inoise_spectrum at=1k
+meas ac noise_1MHz find inoise_spectrum at=1Meg
+
+* Calculate total integrated noise (1Hz to 100MHz)
+let total_noise_squared = integ(inoise_spectrum^2)
+let total_rms_noise = sqrt(total_noise_squared)
+
+echo ""
+echo "=== Noise Analysis Results ==="
+print "Input Noise at 1Hz:" noise_1Hz "V/sqrt(Hz)"
+print "Input Noise at 1kHz:" noise_1kHz "V/sqrt(Hz)"
+print "Input Noise at 1MHz:" noise_1MHz "V/sqrt(Hz)"
+print "Total Integrated RMS Noise:" total_rms_noise "V"
+
+* Save data
+wrdata noise.txt inoise_spectrum onoise_spectrum
+
+.endc
+
+.end

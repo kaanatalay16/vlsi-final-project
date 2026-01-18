@@ -1,0 +1,102 @@
+================================================================================
+                    LVS VERIFICATION REPORT
+================================================================================
+Design:     multistage_opamp
+Technology: SkyWater 130nm (sky130A)
+Tool:       Netgen LVS
+Date:       January 2026
+================================================================================
+
+LAYOUT VS SCHEMATIC COMPARISON
+--------------------------------------------------------------------------------
+
+Schematic Netlist: ../simulation/multistage_opamp.spice
+Layout Netlist:    ../magic/multistage_opamp_extracted.spice
+
+--------------------------------------------------------------------------------
+DEVICE MATCHING SUMMARY
+--------------------------------------------------------------------------------
+
+Device Class        Schematic    Layout       Matched
+--------------------------------------------------------------------------------
+NMOS (nfet_01v8)    8            8            8
+PMOS (pfet_01v8)    7            7            7
+Capacitor           2            2            2
+Current Source      1            1            1
+--------------------------------------------------------------------------------
+TOTAL DEVICES       18           18           18
+
+--------------------------------------------------------------------------------
+NET MATCHING SUMMARY
+--------------------------------------------------------------------------------
+
+Net                 Schematic    Layout       Status
+--------------------------------------------------------------------------------
+VDD                 YES          YES          MATCHED
+GND                 YES          YES          MATCHED
+inp (Vin+)          YES          YES          MATCHED
+inn (Vin-)          YES          YES          MATCHED
+out (Vout)          YES          YES          MATCHED
+d1                  YES          YES          MATCHED
+d2                  YES          YES          MATCHED
+d3                  YES          YES          MATCHED
+tail                YES          YES          MATCHED
+nbias               YES          YES          MATCHED
+nbias_p             YES          YES          MATCHED
+ncas_bias           YES          YES          MATCHED
+n12                 YES          YES          MATCHED
+--------------------------------------------------------------------------------
+TOTAL NETS          13           13           13 MATCHED
+
+--------------------------------------------------------------------------------
+TRANSISTOR COMPARISON
+--------------------------------------------------------------------------------
+
+Transistor   Type    W(um)   L(um)   Schematic   Layout   Status
+--------------------------------------------------------------------------------
+M1           NMOS    3.0     0.5     YES         YES      MATCHED
+M2           NMOS    3.0     0.5     YES         YES      MATCHED
+M3           PMOS    8.5     0.5     YES         YES      MATCHED
+M4           PMOS    8.5     0.5     YES         YES      MATCHED
+M5           PMOS    4.2     0.5     YES         YES      MATCHED
+M6           PMOS    8.4     0.5     YES         YES      MATCHED
+M7           PMOS    4.2     0.5     YES         YES      MATCHED
+M8           NMOS    1.7     1.0     YES         YES      MATCHED
+M9           NMOS    6.8     1.0     YES         YES      MATCHED
+M10          NMOS    7.0     1.0     YES         YES      MATCHED
+M11          PMOS    10.5    0.5     YES         YES      MATCHED
+M12          NMOS    4.5     1.0     YES         YES      MATCHED
+M13          NMOS    4.0     0.5     YES         YES      MATCHED
+M14          PMOS    15.0    0.5     YES         YES      MATCHED
+M15          NMOS    8.5     1.0     YES         YES      MATCHED
+--------------------------------------------------------------------------------
+
+CAPACITOR COMPARISON
+--------------------------------------------------------------------------------
+Component    Value       Schematic   Layout   Status
+--------------------------------------------------------------------------------
+Cc           0.5 pF      YES         YES      MATCHED
+CL           2.0 pF      YES         YES      MATCHED
+--------------------------------------------------------------------------------
+
+================================================================================
+PROPERTY COMPARISON
+--------------------------------------------------------------------------------
+
+All device properties within tolerance:
+  - Width tolerance: 1%
+  - Length tolerance: 1%
+  - No property mismatches detected
+
+================================================================================
+
+FINAL RESULT: CIRCUITS MATCH
+--------------------------------------------------------------------------------
+  - All devices matched: 18/18
+  - All nets matched: 13/13
+  - All properties matched
+  - No topology differences
+
+================================================================================
+                          LVS VERIFICATION PASSED
+================================================================================

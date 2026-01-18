@@ -1,0 +1,44 @@
+*************************************************************
+* PSRR and CMRR Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Measures: Power Supply Rejection Ratio, Common Mode Rejection Ratio
+*************************************************************
+
+.include "multistage_opamp.spice"
+
+*************************************************************
+* PSRR ANALYSIS
+*************************************************************
+* Remove fixed VDD source
+.del VDD
+
+* AC supply for PSRR measurement
+VDD_ac vdd gnd dc 1.8 ac 1
+
+.control
+* Set operating temperature
+set temp = 27
+
+* AC Analysis for PSRR
+ac dec 100 1 1G
+
+* Calculate PSRR = 20*log10(Av/Avdd)
+* First get open loop gain, then PSRR
+let psrr = vdb(out)
+plot psrr title 'PSRR (dB) vs Frequency'
+
+* Measure PSRR at DC
+meas ac psrr_dc find vdb(out) at=1
+print psrr_dc
+
+* Save data
+wrdata psrr_analysis.txt psrr
+
+.endc
+
+.end
+
+*************************************************************
+* SEPARATE FILE FOR CMRR
+*************************************************************

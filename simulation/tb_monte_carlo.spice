@@ -1,0 +1,119 @@
+*************************************************************
+* Monte Carlo Analysis Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Tests: Process variations and mismatch (25 runs minimum)
+*************************************************************
+
+.lib "/usr/share/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+
+.param VDD_val = 1.8
+.param IB_val = 10u
+.param CL_val = 2p
+.param CC_val = 0.5p
+
+* Power Supply
+VDD vdd gnd dc {VDD_val}
+
+* Bias Current
+IB vdd nbias dc {IB_val}
+
+* Input Differential Pair with mismatch parameters
+.param W1_nom = 3u
+.param W2_nom = 3u
+.param mismatch_W = agauss(0, 0.02, 1)
+
+XM1 d1 inp tail gnd sky130_fd_pr__nfet_01v8 W='W1_nom*(1+mismatch_W)' L=0.5u
+XM2 d2 inn tail gnd sky130_fd_pr__nfet_01v8 W='W2_nom*(1-mismatch_W)' L=0.5u
+
+* Active Load
+XM3 d1 d1 vdd vdd sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+XM4 d2 d1 vdd vdd sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+
+* Bias Circuit
+XM5 nbias_p nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM6 pbias nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=8.4u L=0.5u
+XM7 ncas_bias nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM8 nbias nbias gnd gnd sky130_fd_pr__nfet_01v8 W=1.7u L=1u
+XM9 nbias_p nbias gnd gnd sky130_fd_pr__nfet_01v8 W=6.8u L=1u
+
+* Tail Current
+XM10 tail nbias gnd gnd sky130_fd_pr__nfet_01v8 W=7u L=1u
+
+* Second Stage
+XM11 d3 d2 vdd vdd sky130_fd_pr__pfet_01v8 W=10.5u L=0.5u
+XM12 n12 nbias gnd gnd sky130_fd_pr__nfet_01v8 W=4.5u L=1u
+XM13 d3 ncas_bias n12 gnd sky130_fd_pr__nfet_01v8 W=4u L=0.5u
+
+* Output Stage
+XM14 out d3 vdd vdd sky130_fd_pr__pfet_01v8 W=15u L=0.5u
+XM15 out nbias gnd gnd sky130_fd_pr__nfet_01v8 W=8.5u L=1u
+
+* Compensation
+Cc d3 out {CC_val}
+CL out gnd {CL_val}
+
+* Input
+Vcm vcm gnd dc 0.9
+Vin+ inp vcm dc 0 ac 0.5
+Vin- inn vcm dc 0 ac -0.5
+
+*************************************************************
+* MONTE CARLO SIMULATION - 25 RUNS
+*************************************************************
+.control
+set temp = 27
+
+* Arrays to store results
+let mc_gain = vector(25)
+let mc_ugf = vector(25)
+let mc_pm = vector(25)
+
+* Monte Carlo loop
+let run = 0
+while run < 25
+    * Reset random seed for each run
+    set rndseed = $&run + 1
+    
+    * Run AC analysis
+    reset
+    ac dec 100 1 1G
+    
+    * Measure parameters
+    meas ac gain_val find vdb(out) at=1
+    meas ac ugf_val when vdb(out)=0
+    meas ac phase_val find vp(out)*180/PI when vdb(out)=0
+    let pm_val = 180 + phase_val
+    
+    * Store results
+    let mc_gain[run] = gain_val
+    let mc_ugf[run] = ugf_val
+    let mc_pm[run] = pm_val
+    
+    let run = run + 1
+end
+
+* Calculate statistics
+let gain_mean = mean(mc_gain)
+let gain_std = stddev(mc_gain)
+let ugf_mean = mean(mc_ugf)
+let ugf_std = stddev(mc_ugf)
+let pm_mean = mean(mc_pm)
+let pm_std = stddev(mc_pm)
+
+print "Monte Carlo Results (N=25)"
+print "DC Gain: Mean=" gain_mean " Std=" gain_std
+print "UGF: Mean=" ugf_mean " Std=" ugf_std
+print "Phase Margin: Mean=" pm_mean " Std=" pm_std
+
+* Plot histograms
+plot mc_gain title 'DC Gain Distribution'
+plot mc_ugf title 'UGF Distribution'
+plot mc_pm title 'Phase Margin Distribution'
+
+* Save data
+wrdata monte_carlo.txt mc_gain mc_ugf mc_pm
+
+.endc
+
+.end

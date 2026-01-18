@@ -1,0 +1,85 @@
+*************************************************************
+* CMRR Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Measures: Common Mode Rejection Ratio
+*************************************************************
+
+.lib "/usr/share/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+
+.param VDD_val = 1.8
+.param IB_val = 10u
+.param CL_val = 2p
+.param CC_val = 0.5p
+
+* Power Supply
+VDD vdd gnd dc {VDD_val}
+
+* Bias Current
+IB vdd nbias dc {IB_val}
+
+* Input Differential Pair
+XM1 d1 inp tail gnd sky130_fd_pr__nfet_01v8 W=3u L=0.5u nf=1 m=1
+XM2 d2 inn tail gnd sky130_fd_pr__nfet_01v8 W=3u L=0.5u nf=1 m=1
+
+* Active Load
+XM3 d1 d1 vdd vdd sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u nf=1 m=1
+XM4 d2 d1 vdd vdd sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u nf=1 m=1
+
+* Bias Circuit
+XM5 nbias_p nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u nf=1 m=1
+XM6 pbias nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=8.4u L=0.5u nf=1 m=1
+XM7 ncas_bias nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u nf=1 m=1
+XM8 nbias nbias gnd gnd sky130_fd_pr__nfet_01v8 W=1.7u L=1u nf=1 m=1
+XM9 nbias_p nbias gnd gnd sky130_fd_pr__nfet_01v8 W=6.8u L=1u nf=1 m=1
+
+* Tail Current
+XM10 tail nbias gnd gnd sky130_fd_pr__nfet_01v8 W=7u L=1u nf=1 m=1
+
+* Second Stage
+XM11 d3 d2 vdd vdd sky130_fd_pr__pfet_01v8 W=10.5u L=0.5u nf=1 m=1
+XM12 n12 nbias gnd gnd sky130_fd_pr__nfet_01v8 W=4.5u L=1u nf=1 m=1
+XM13 d3 ncas_bias n12 gnd sky130_fd_pr__nfet_01v8 W=4u L=0.5u nf=1 m=1
+
+* Output Stage
+XM14 out d3 vdd vdd sky130_fd_pr__pfet_01v8 W=15u L=0.5u nf=1 m=1
+XM15 out nbias gnd gnd sky130_fd_pr__nfet_01v8 W=8.5u L=1u nf=1 m=1
+
+* Compensation
+Cc d3 out {CC_val}
+CL out gnd {CL_val}
+
+*************************************************************
+* CMRR INPUT CONFIGURATION
+* Both inputs tied together for common-mode input
+*************************************************************
+Vcm_ac vcm_node gnd dc 0.9 ac 1
+Rinp vcm_node inp 1
+Rinn vcm_node inn 1
+
+.control
+* Set operating temperature
+set temp = 27
+
+* AC Analysis for CMRR
+ac dec 100 1 1G
+
+* Common mode gain
+let acm = vdb(out)
+plot acm title 'Common Mode Gain (dB) vs Frequency'
+
+* CMRR = Adm/Acm (in dB: CMRR_dB = Adm_dB - Acm_dB)
+* Assuming Adm ~= 74 dB at DC
+let cmrr = 74 - acm
+plot cmrr title 'CMRR (dB) vs Frequency'
+
+* Measure CMRR at DC
+meas ac cmrr_dc find cmrr at=1
+print cmrr_dc
+
+* Save data
+wrdata cmrr_analysis.txt acm cmrr
+
+.endc
+
+.end

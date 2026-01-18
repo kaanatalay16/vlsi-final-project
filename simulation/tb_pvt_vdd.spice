@@ -1,0 +1,103 @@
+*************************************************************
+* VDD Variation Test Bench - Multi-Stage OPAMP
+* EE4010 VLSI Circuit Design - Final Project
+* 
+* Tests: +/-10% VDD variation (1.62V, 1.8V, 1.98V)
+*************************************************************
+
+.lib "/usr/share/pdk/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+
+.param CL_val = 2p
+.param CC_val = 0.5p
+
+*************************************************************
+* OPAMP CIRCUIT (parameterized VDD)
+*************************************************************
+.subckt opamp_core inp inn out vdd gnd
+* Bias
+IB vdd nbias 10u
+
+* Differential Pair
+XM1 d1 inp tail gnd sky130_fd_pr__nfet_01v8 W=3u L=0.5u
+XM2 d2 inn tail gnd sky130_fd_pr__nfet_01v8 W=3u L=0.5u
+
+* Active Load
+XM3 d1 d1 vdd vdd sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+XM4 d2 d1 vdd vdd sky130_fd_pr__pfet_01v8 W=8.5u L=0.5u
+
+* Bias Circuit
+XM5 nbias_p nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM6 pbias nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=8.4u L=0.5u
+XM7 ncas_bias nbias_p vdd vdd sky130_fd_pr__pfet_01v8 W=4.2u L=0.5u
+XM8 nbias nbias gnd gnd sky130_fd_pr__nfet_01v8 W=1.7u L=1u
+XM9 nbias_p nbias gnd gnd sky130_fd_pr__nfet_01v8 W=6.8u L=1u
+
+* Tail Current
+XM10 tail nbias gnd gnd sky130_fd_pr__nfet_01v8 W=7u L=1u
+
+* Second Stage
+XM11 d3 d2 vdd vdd sky130_fd_pr__pfet_01v8 W=10.5u L=0.5u
+XM12 n12 nbias gnd gnd sky130_fd_pr__nfet_01v8 W=4.5u L=1u
+XM13 d3 ncas_bias n12 gnd sky130_fd_pr__nfet_01v8 W=4u L=0.5u
+
+* Output Stage
+XM14 out d3 vdd vdd sky130_fd_pr__pfet_01v8 W=15u L=0.5u
+XM15 out nbias gnd gnd sky130_fd_pr__nfet_01v8 W=8.5u L=1u
+
+* Compensation
+Cc d3 out {CC_val}
+.ends opamp_core
+
+*************************************************************
+* TEST AT NOMINAL VDD = 1.8V
+*************************************************************
+VDD1 vdd1 gnd dc 1.8
+Xopamp1 inp inn out1 vdd1 gnd opamp_core
+CL1 out1 gnd {CL_val}
+
+*************************************************************
+* TEST AT VDD = 1.62V (-10%)
+*************************************************************
+VDD2 vdd2 gnd dc 1.62
+Xopamp2 inp inn out2 vdd2 gnd opamp_core
+CL2 out2 gnd {CL_val}
+
+*************************************************************
+* TEST AT VDD = 1.98V (+10%)
+*************************************************************
+VDD3 vdd3 gnd dc 1.98
+Xopamp3 inp inn out3 vdd3 gnd opamp_core
+CL3 out3 gnd {CL_val}
+
+* Common-mode input
+Vcm vcm gnd dc 0.9
+Vin+ inp vcm dc 0 ac 0.5
+Vin- inn vcm dc 0 ac -0.5
+
+.control
+set temp = 27
+
+* AC Analysis
+ac dec 100 1 1G
+
+* Plot comparison
+plot vdb(out1) vdb(out2) vdb(out3) title 'Gain vs VDD Variation'
+
+* Measure DC gain at each VDD
+meas ac gain_nom find vdb(out1) at=1
+meas ac gain_low find vdb(out2) at=1
+meas ac gain_high find vdb(out3) at=1
+
+* Measure UGF at each VDD
+meas ac ugf_nom when vdb(out1)=0
+meas ac ugf_low when vdb(out2)=0
+meas ac ugf_high when vdb(out3)=0
+
+print gain_nom gain_low gain_high
+print ugf_nom ugf_low ugf_high
+
+wrdata pvt_vdd.txt vdb(out1) vdb(out2) vdb(out3)
+
+.endc
+
+.end

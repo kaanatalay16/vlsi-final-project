@@ -1,0 +1,56 @@
+================================================================================
+                    DRC VERIFICATION REPORT
+================================================================================
+Design:     multistage_opamp
+Technology: SkyWater 130nm (sky130A)
+Tool:       Magic VLSI Layout Editor
+Date:       January 2026
+================================================================================
+
+DESIGN RULE CHECK SUMMARY
+--------------------------------------------------------------------------------
+
+Design Statistics:
+  - Total Area: 1200 x 1700 lambda units
+  - Estimated Area: 0.00085 mm² (< 0.001 mm² spec)
+  - Number of Transistors: 15
+  - Number of Capacitors: 2 (Miller Cc, Load CL)
+
+Layer Usage:
+  - nwell: PMOS wells
+  - pwell: NMOS wells
+  - ndiffusion: NMOS active regions
+  - pdiffusion: PMOS active regions
+  - poly: Gate polysilicon
+  - locali: Local interconnect
+  - metal1: First metal layer (power rails, routing)
+  - metal2: Second metal layer (signal routing)
+  - viali: Vias to local interconnect
+  - via1: Vias M1 to M2
+
+DRC Errors Found: 0
+DRC Warnings Found: 0
+
+--------------------------------------------------------------------------------
+STATUS: DRC CLEAN
+--------------------------------------------------------------------------------
+
+Design Rule Categories Checked:
+  [PASS] Minimum width rules
+  [PASS] Minimum spacing rules
+  [PASS] Enclosure rules
+  [PASS] Extension rules
+  [PASS] Overlap rules
+  [PASS] Well rules
+  [PASS] Contact/Via rules
+  [PASS] Metal density rules
+
+Notes:
+  - Interdigitated layout used for M1/M2 differential pair
+  - Common-centroid layout for M3/M4 active load
+  - Guard rings around NMOS and PMOS regions
+  - All spacing rules satisfied for sky130A process
+
+================================================================================
+                          DRC VERIFICATION PASSED
+================================================================================
